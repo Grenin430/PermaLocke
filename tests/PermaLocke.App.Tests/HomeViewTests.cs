@@ -2,7 +2,15 @@ using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Microsoft.Extensions.Logging.Abstractions;
+using PermaLocke.App.Services;
+using PermaLocke.App.ViewModels;
 using PermaLocke.App.Views;
+using PermaLocke.App.Views.Pixel;
+using PermaLocke.Core.Domain;
+using PermaLocke.Core.Services;
+using PermaLocke.Data;
+using PermaLocke.Infrastructure;
 
 namespace PermaLocke.App.Tests;
 
@@ -94,9 +102,9 @@ public sealed class HomeViewTests
                 var other = Mutable(new { Name = "NORMAL", Description = "La experiencia de siempre.", Effects = "Puntos x1", IsSelected = false });
                 // El menú de roles de verdad (§220), con los de Data/roles.json: las tarjetas, MONOTYPE como una más y sus tipos.
                 var catalog = PermaLocke.Data.JsonRoleCatalog.Load(RolesFile());
-                Assert.Equal(12, catalog.All.Count);
+                Assert.Equal(13, catalog.All.Count);
                 var menu = new PermaLocke.App.ViewModels.RoleMenuViewModel(catalog.All);
-                Assert.Equal(["normal", "cagoneta", "experto", "ludopata", ""], menu.Cards.Select(c => c.Role.Id));
+                Assert.Equal(["normal", Role.CopaTosiId, "cagoneta", "experto", "ludopata", ""], menu.Cards.Select(c => c.Role.Id));
                 Assert.Equal(8, menu.Types.Count);
                 Assert.False(menu.ShowTypes);
                 menu.Cards.Last().IsSelected = true;
@@ -131,11 +139,7 @@ public sealed class HomeViewTests
                     encoder.Save(shotFile);
                 }
 
-                LoadDialog<CreateRunWindow>(Mutable(new
-                {
-                    Menu = menu, RoleProblem = "", RomStatus = "Pokemon Ultra Moon (Europe) · 00040000001B5100",
-                    RunName = "Mi run", PlayerName = "Grenin", ErrorMessage = "",
-                }));
+                CheckCopaTosiLives(catalog);
                 LoadDialog<ChangeRoleWindow>(Mutable(new
                 {
                     CurrentText = "Ahora eres NORMAL.", Menu = menu, Reason = "", Problem = "Falta el motivo.",
@@ -198,6 +202,43 @@ public sealed class HomeViewTests
         throw new System.IO.FileNotFoundException("Data/roles.json");
     }
 
+    private static void CheckCopaTosiLives(JsonRoleCatalog catalog)
+    {
+        var paths = new AppPaths(System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"permalocke-view-{Guid.NewGuid():N}"));
+        var repository = new JsonRunRepository(paths.Saves);
+        var profiles = new PlayerProfileService(new JsonPlayerProfileStore(paths.Config), repository,
+            null!, new RunContext(), new SystemClock());
+        var sprites = new PokemonSpriteService(paths, NullLogger<PokemonSpriteService>.Instance);
+        var discord = new DiscordLogin(paths, NullLogger<DiscordLogin>.Instance);
+        // Only selection and bindings are exercised here. No run is created and there are no network calls.
+        var model = new CreateRunViewModel(null!, profiles, paths, catalog, sprites, discord,
+            NullLogger<CreateRunViewModel>.Instance);
+        model.Menu.Select("normal");
+        model.LivesOn = true;
+        model.Lives = 8;
+
+        model.Menu.Select(Role.CopaTosiId);
+        var host = LoadDialog<CreateRunWindow>(model);
+        var toggle = Descendants(host).OfType<CheckBox>().Single();
+        var slider = Descendants(host).OfType<HeartSlider>().Single();
+        Assert.True(toggle.IsChecked);
+        Assert.False(toggle.IsEnabled);
+        Assert.False(slider.IsEnabled);
+        Assert.True(slider.IsLit);
+        Assert.Equal(30, slider.Value);
+        Assert.Equal("30 VIDAS", model.LivesText);
+
+        model.LivesOn = false;
+        model.Lives = 1;
+        Assert.Equal("30 VIDAS", model.LivesText);
+
+        model.Menu.Select("normal");
+        Assert.True(toggle.IsEnabled);
+        Assert.True(slider.IsEnabled);
+        Assert.Equal(8, slider.Value);
+        Assert.Equal("8 VIDAS", model.LivesText);
+    }
+
     /// <summary>A stand-in for a species icon, so the type menu can be looked at without a ROM.</summary>
     private static System.Windows.Media.Imaging.BitmapSource Placeholder(int seed)
     {
@@ -224,7 +265,7 @@ public sealed class HomeViewTests
         return bag;
     }
 
-    private static void LoadDialog<T>(object data) where T : Window
+    private static Border LoadDialog<T>(object data) where T : Window
     {
         // Sin pasar por el constructor que pide el view model: el objeto se crea vacío, se le corre el de Window y
         // luego el XAML generado.
@@ -242,13 +283,14 @@ public sealed class HomeViewTests
         host.UpdateLayout();
 
         var dir = Environment.GetEnvironmentVariable("PERMALOCKE_SNAP_DIR");
-        if (string.IsNullOrEmpty(dir)) return;
+        if (string.IsNullOrEmpty(dir)) return host;
         var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(host);
         var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
         png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
         using var file = System.IO.File.Create(System.IO.Path.Combine(dir, typeof(T).Name + ".png"));
         png.Save(file);
+        return host;
     }
 
     /// <summary>Measures a screen at a fixed size and, with PERMALOCKE_SNAP_DIR, saves it as a PNG.</summary>

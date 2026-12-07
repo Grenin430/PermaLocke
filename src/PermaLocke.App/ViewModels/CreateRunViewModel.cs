@@ -82,18 +82,52 @@ public sealed partial class CreateRunViewModel : ObservableObject
     private string _roleId = string.Empty;
 
     /// <summary>Whether the run plays with lives: each Pokémon that falls breaks one, and with the last the run is over.</summary>
-    [ObservableProperty]
     private bool _livesOn;
 
-    /// <summary>The lives the run starts with, 1 to <see cref="Run.MaxLives"/>; only counts while <see cref="LivesOn"/>.</summary>
-    [ObservableProperty]
     private int _lives = 5;
+
+    private int? FixedStartingLives => Role.FixedStartingLivesFor(RoleId);
+
+    public bool CanEditLives => FixedStartingLives is null;
+
+    public bool LivesOn
+    {
+        get => !CanEditLives || _livesOn;
+        set
+        {
+            if (CanEditLives && SetProperty(ref _livesOn, value))
+            {
+                OnPropertyChanged(nameof(LivesText));
+            }
+        }
+    }
+
+    public int Lives
+    {
+        get => FixedStartingLives ?? _lives;
+        set
+        {
+            if (CanEditLives && SetProperty(ref _lives, value))
+            {
+                OnPropertyChanged(nameof(LivesText));
+            }
+        }
+    }
 
     public string LivesText => LivesOn ? (Lives == 1 ? "1 VIDA" : $"{Lives} VIDAS") : "SIN VIDAS";
 
-    partial void OnLivesChanged(int value) => OnPropertyChanged(nameof(LivesText));
+    public string LivesHint => CanEditLives
+        ? $"Arrastra por los corazones para elegir de 1 a {Run.MaxLives}."
+        : "Copa Tosi fija el número de vidas.";
 
-    partial void OnLivesOnChanged(bool value) => OnPropertyChanged(nameof(LivesText));
+    partial void OnRoleIdChanged(string value)
+    {
+        OnPropertyChanged(nameof(CanEditLives));
+        OnPropertyChanged(nameof(LivesOn));
+        OnPropertyChanged(nameof(Lives));
+        OnPropertyChanged(nameof(LivesText));
+        OnPropertyChanged(nameof(LivesHint));
+    }
 
     [ObservableProperty]
     private string _romStatus = string.Empty;

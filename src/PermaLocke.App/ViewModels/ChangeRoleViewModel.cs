@@ -44,7 +44,9 @@ public sealed partial class ChangeRoleViewModel : ObservableObject
 
         Current = runContext.Current?.RoleId ?? string.Empty;
 
-        Menu = new RoleMenuViewModel(roles.All, sprites);
+        var availableRoles = roles.All.Where(role => Role.FixedStartingLivesFor(role.Id) is null
+            || string.Equals(role.Id, Current, StringComparison.OrdinalIgnoreCase)).ToArray();
+        Menu = new RoleMenuViewModel(availableRoles, sprites);
         Menu.Changed += (_, _) => RoleId = Menu.SelectedRoleId;
 
         // El rol de ahora sale marcado, para que se vea de dónde se sale y no solo a dónde se va.

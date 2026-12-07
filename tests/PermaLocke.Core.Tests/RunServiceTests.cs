@@ -39,6 +39,35 @@ public sealed class RunServiceTests : IDisposable
         Assert.Equal("00040000001B5100", single.Data["titleId"]);
     }
 
+    [Theory]
+    [InlineData(Role.CopaTosiId, null, 30)]
+    [InlineData(Role.CopaTosiId, 5, 30)]
+    [InlineData("normal", null, null)]
+    [InlineData("normal", 8, 8)]
+    public async Task Only_Copa_Tosi_overrides_the_requested_starting_lives(string roleId, int? requested, int? expected)
+    {
+        var created = await _service.CreateAsync(Request() with { RoleId = roleId, Lives = requested });
+        var saved = await new JsonRunRepository(_root).GetAsync(created.Id);
+        var entry = Assert.Single(await _events.GetAllAsync(created.Id));
+
+        Assert.NotNull(saved);
+        Assert.Equal(expected, saved.Lives);
+        Assert.Equal(expected is not null, saved.LivesSince is not null);
+        Assert.Equal(expected?.ToString() ?? string.Empty, entry.Data["vidas"]);
+    }
+
+    [Fact]
+    public async Task A_run_in_progress_cannot_switch_into_Copa_Tosi()
+    {
+        var created = await _service.CreateAsync(Request());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.ChangeRoleAsync(created, Role.CopaTosiId, "Cambio de rol"));
+
+        Assert.Equal(created, _context.Current);
+        Assert.Single(await _events.GetAllAsync(created.Id));
+    }
+
     [Fact]
     public async Task A_new_run_starts_on_Melemele_with_the_rest_locked()
     {

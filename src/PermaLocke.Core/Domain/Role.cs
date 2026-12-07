@@ -54,6 +54,11 @@ public sealed record Role(
     int? MonoType = null,
     int? IconSpecies = null)
 {
+    public const string CopaTosiId = "copa_tosi";
+
+    public static int? FixedStartingLivesFor(string? roleId) =>
+        string.Equals(roleId?.Trim(), CopaTosiId, StringComparison.OrdinalIgnoreCase) ? 30 : null;
+
     /// <summary>True when the role only lets the player own Pokémon of one type (§220).</summary>
     public bool IsMonotype => MonoType is not null;
 

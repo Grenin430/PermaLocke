@@ -1,3 +1,4 @@
+using PermaLocke.Core.Domain;
 using PermaLocke.Data;
 
 namespace PermaLocke.Core.Tests;
@@ -101,13 +102,22 @@ public sealed class JsonRoleCatalogTests : IDisposable
 
         var catalog = JsonRoleCatalog.Load(shipped);
 
-        Assert.Equal(12, catalog.All.Count);
+        Assert.Equal(13, catalog.All.Count);
         Assert.NotEmpty(catalog.ImportantTrainerClasses);
 
         var normal = catalog.Find("normal")!;
         var cagoneta = catalog.Find("cagoneta")!;
         var experto = catalog.Find("experto")!;
         var ludopata = catalog.Find("ludopata")!;
+        var copaTosi = Assert.IsType<Role>(catalog.Find(Role.CopaTosiId));
+        Assert.Equal("Copa Tosi", copaTosi.Name);
+        Assert.Equal(normal, copaTosi with
+        {
+            Id = normal.Id,
+            Name = normal.Name,
+            Summary = normal.Summary,
+            Description = normal.Description
+        });
 
         // El ludopata no toca los puntos: lo que cambia es que la ruleta decide por el, y eso
         // es un interruptor y no un multiplicador. Es el unico rol que lo lleva.

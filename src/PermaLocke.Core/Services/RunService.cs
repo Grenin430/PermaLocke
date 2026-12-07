@@ -35,6 +35,7 @@ public sealed class RunService(IRunRepository runs, IEventStore events, IPokemon
     public async Task<Run> CreateAsync(CreateRunRequest request, CancellationToken ct = default)
     {
         var seed = request.Seed ?? GenerateSeed();
+        var startingLives = Role.FixedStartingLivesFor(request.RoleId) ?? request.Lives;
 
         var run = new Run
         {
@@ -43,8 +44,8 @@ public sealed class RunService(IRunRepository runs, IEventStore events, IPokemon
             PlayerName = request.PlayerName,
             PlayerId = request.PlayerId,
             RoleId = request.RoleId,
-            Lives = request.Lives is { } lives ? Math.Clamp(lives, 1, Run.MaxLives) : null,
-            LivesSince = request.Lives is null ? null : clock.Now,
+            Lives = startingLives is { } lives ? Math.Clamp(lives, 1, Run.MaxLives) : null,
+            LivesSince = startingLives is null ? null : clock.Now,
             Game = request.Game,
             Seed = seed,
             SeedLabel = FormatSeed(seed),
@@ -123,6 +124,11 @@ public sealed class RunService(IRunRepository runs, IEventStore events, IPokemon
         if (string.Equals(run.RoleId, target, StringComparison.OrdinalIgnoreCase))
         {
             return run;
+        }
+
+        if (Role.FixedStartingLivesFor(target) is not null)
+        {
+            throw new InvalidOperationException("Copa Tosi se elige al crear una run.");
         }
 
         var updated = run with { RoleId = target };

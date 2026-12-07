@@ -59,14 +59,15 @@
                     <!-- LAS VIDAS (2026-10-29): opcionales. Arrastrar la línea de corazones elige cuántas; cada Pokémon caído rompe uno. -->
                     <pixel:PixelWindow Title="VIDAS" Icon="IconPeople" Margin="0,12,0,0">
                         <StackPanel>
-                            <CheckBox Content="Jugar con vidas" IsChecked="{Binding LivesOn}"
+                            <CheckBox Content="Jugar con vidas" IsChecked="{Binding LivesOn}" IsEnabled="{Binding CanEditLives}"
                                       Style="{StaticResource PxCheckBox}" Margin="0,0,0,12" />
                             <pixel:PixelText Text="Cada Pokémon que cae rompe un corazón. Al romperse el último, la run se acaba y ya no se puede seguir jugándola."
                                              Scale="2" Wrap="True" Colour="{DynamicResource PxTextDim}" Margin="2,0,0,12" />
-                            <pixel:HeartSlider Value="{Binding Lives, Mode=TwoWay}" IsLit="{Binding LivesOn}" />
+                            <pixel:HeartSlider Value="{Binding Lives, Mode=TwoWay}" IsLit="{Binding LivesOn}"
+                                               IsEnabled="{Binding CanEditLives}" />
                             <pixel:PixelText Text="{Binding LivesText}" Scale="3" Tight="True" Margin="2,10,0,0"
                                              Colour="{DynamicResource PxAccentInkLight}" Shadow="{DynamicResource PxShadow}" />
-                            <pixel:PixelText Text="Arrastra por los corazones para elegir de 1 a 30." Scale="2" Tight="True" Margin="2,6,0,0"
+                            <pixel:PixelText Text="{Binding LivesHint}" Scale="2" Tight="True" Margin="2,6,0,0"
                                              Colour="{DynamicResource PxTextFaint}" />
                         </StackPanel>
                     </pixel:PixelWindow>
